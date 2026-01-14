@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shift Checker Pro</title>
+<style>
+:root{
+ --bg:#f4f7f6; --card:#fff; --text:#333;
+ --primary:#007bff; --green:#28a745; --red:#dc3545;
+}
+body.dark{
+ --bg:#121212; --card:#1e1e1e; --text:#f1f1f1;
+}
+body{
+ font-family:Segoe UI, Tahoma;
+ background:var(--bg); color:var(--text);
+ margin:0; min-height:100vh;
+ display:flex; align-items:center; justify-content:center;
+}
+.container{
+ background:var(--card);
+ padding:25px; border-radius:14px;
+ box-shadow:0 10px 25px rgba(0,0,0,.15);
+ max-width:430px; width:95%; text-align:center;
+}
+h2{color:var(--primary); margin-bottom:10px;}
+.mode-box{display:flex; gap:8px; margin:12px 0;}
+.mode-box button{
+ flex:1; padding:8px; border-radius:6px;
+ border:1px solid var(--primary);
+ background:none; color:var(--primary); font-weight:600;
+}
+.mode-box .active{background:var(--primary); color:#fff;}
+input[type=date]{width:100%; padding:10px; margin:10px 0; border-radius:6px; border:1px solid #ccc;}
+.main{width:100%; padding:12px; border:none; border-radius:6px; background:var(--green); color:#fff; font-size:1em;}
+#result{margin-top:15px; padding:12px; border-radius:6px; font-weight:bold;}
+.shift-a{background:#ffcccc; color:#b30000;}
+.shift-b{background:#ccffcc; color:#006600;}
+.list{margin-top:10px; text-align:left; font-size:.9em;}
+.toggle{margin-top:10px; display:flex; justify-content:space-between; font-size:.85em;}
+.toggle button{border:none; padding:6px 10px; border-radius:6px;}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>📅 Shift Checker Pro</h2>
+
+<div class="mode-box">
+<button id="simple" class="active" onclick="setMode('simple')">Simple</button>
+<button id="medium" onclick="setMode('medium')">Medium</button>
+<button id="pro" onclick="setMode('pro')">Pro</button>
+</div>
+
+<input type="date" id="dateInput">
+<button class="main" onclick="checkShift()">Check Shift</button>
+
+<div id="result"></div>
+<div id="extra"></div>
+<div id="list" class="list"></div>
+
+<div class="toggle">
+<button onclick="todayShift()">आज</button>
+<button onclick="toggleDark()">🌙 Dark</button>
+<button onclick="shareShift()">📤 Share</button>
+</div>
+</div>
+
+<div style="max-width:430px;width:95%;margin-top:-10px;">
+  <button class="main" style="background:#ff9800" onclick="enableNotification()">🔔 Daily Shift Notification</button>
+</div>
+
+<script>
+let mode='simple';
+const baseDate=new Date('2025-08-04T00:00:00');
+const dateInput=document.getElementById('dateInput');
+dateInput.valueAsDate=new Date();
+
+function setMode(m){
+ mode=m;
+ document.querySelectorAll('.mode-box button').forEach(b=>b.classList.remove('active'));
+ document.getElementById(m).classList.add('active');
+ checkShift();
+}
+
+function getShift(d){
+ const diff=Math.floor((d-baseDate)/(1000*60*60*24));
+ if(diff<0) return null;
+ return (Math.floor(diff/14)%2===0)?'B':'A';
+}
+
+function checkShift(){
+ const val=dateInput.value;
+ if(!val) return;
+ const d=new Date(val+'T00:00:00');
+ const s=getShift(d);
+ const r=document.getElementById('result');
+ const e=document.getElementById('extra');
+ const l=document.getElementById('list');
+ r.className=''; e.textContent=''; l.innerHTML='';
+ if(!s){ r.textContent='Invalid Date'; return; }
+ r.textContent=`Shift ${s}`;
+ r.classList.add(s==='A'?'shift-a':'shift-b');
+ if(mode!=='simple'){
+   e.textContent='यह शिफ्ट 14 दिन के cycle में चलती है';
+ }
+ if(mode==='pro'){
+   for(let i=0;i<14;i++){
+     const nd=new Date(d);
+     nd.setDate(d.getDate()+i);
+     l.innerHTML+=nd.toLocaleDateString('hi-IN')+' → Shift '+getShift(nd)+'<br>';
+   }
+ }
+}
+
+function todayShift(){
+ dateInput.valueAsDate=new Date();
+ checkShift();
+}
+
+function toggleDark(){
+ document.body.classList.toggle('dark');
+}
+
+function shareShift(){
+ const txt=document.getElementById('result').textContent;
+ if(navigator.share){
+   navigator.share({text:txt});
+ } else {
+   alert(txt);
+ }
+}
+
+function enableNotification(){
+ if(!('Notification' in window)){
+   alert('Notification supported nahi hai');
+   return;
+ }
+ Notification.requestPermission().then(p=>{
+   if(p==='granted'){
+     localStorage.setItem('notify','yes');
+     scheduleNotification();
+     alert('Daily notification ON ho gaya');
+   }
+ });
+}
+
+function scheduleNotification(){
+ if(localStorage.getItem('notify')!=='yes') return;
+ const now=new Date();
+ const target=new Date();
+ target.setHours(6,0,0,0);
+ if(now>target) target.setDate(target.getDate()+1);
+ const timeout=target-now;
+ setTimeout(()=>{
+   showNotification();
+   setInterval(showNotification,24*60*60*1000);
+ },timeout);
+}
+
+function showNotification(){
+ const d=new Date();
+ const s=getShift(d);
+ new Notification('Shift Reminder',{
+   body:`आज आपकी Shift ${s} है`,
+ });
+}
+
+scheduleNotification();
+todayShift();
+</script>
+</body>
+</html>
